@@ -1,0 +1,15 @@
+torch>=2.1
+numpy
+pandas
+pyarrow
+scipy
+pyyaml
+blosc
+scikit-learn
+xgboost
+requests
+matplotlib
+openpyxl
+pyradiomics
+SimpleITK
+nibabel

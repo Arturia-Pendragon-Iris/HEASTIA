@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+refs/
+runs/
+*.pkl
+*.pt
+*.npz
+*.parquet
