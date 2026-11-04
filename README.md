@@ -1,23 +1,38 @@
-# HEASTIA: Agentic Cardiac Assessment from Non-contrast Chest CT
+# HEASTIA
 
-[Results](#results) · [Pretraining guide](pretrain/README.md) · [Configuration](configs/agent.yaml) · [Dependencies](requirements.txt)
+### Opportunistic screening for multiple cardiac conditions on non-contrast chest CT through agentic evidence assessment
 
-![HEASTIA study workflow and agentic reverse probing](figures/overview.png)
+**HEArt disease Screening and TrIage with Agentic Probe**
 
-*Study overview. The executable inputs and outputs of this release are described below.*
+[Overview](#overview) · [Agentic Reverse Probe](#agentic-reverse-probe) · [Results](#results) · [Installation](#requirements) · [Pretraining](pretrain/README.md)
 
 ## Overview
 
-HEASTIA is an agentic cardiac consultation on non-contrast chest CT. It is built on the frozen heastia encoder and disease heads.
+HEASTIA is an agentic AI system for opportunistic cardiac screening on routine non-contrast chest CT. It integrates **HEASTIA-FM**, a cardiac-specific volumetric foundation model, with **Agentic Reverse Probe (ARP)**, a hypothesis-driven framework that connects disease prediction with adaptive evidence investigation.
 
-Each case goes through four rounds:
+Many cardiac conditions manifest as subtle or distributed changes rather than a discrete lesion. HEASTIA works backwards from a predicted condition to the measurable cardiac phenotypes expected if that hypothesis holds. Independently measured evidence can corroborate, challenge and refine the initial prediction, helping clinicians judge when to rely on an assessment, when to question it and what to investigate next.
 
-1. **Round 0.** The foundation model gives probabilities for nine labels, a class-query attention map for each label, and the hypotheses to examine.
-2. **Round 1.** Organ agents measure the case against a sex-matched healthy reference. Readouts for each disease turn those measurements into evidence.
-3. **Round 2.** A Host runs a closed investigation loop. Consultants re-measure readout inputs, compare the members of a discriminating pair, and refine coronary calcium per vessel.
-4. **Round 3.** A frozen fusion rule gives a posterior and an evidence-strength tier for each hypothesis, followed by triage.
+The system assesses **eight cardiac conditions**—cardiomegaly, pericardial effusion, coronary artery calcification, hypertensive cardiac remodelling, hypertrophic cardiomyopathy, dilated cardiomyopathy, myocarditis and pericarditis—alongside a **no known cardiac disease** endpoint.
 
-The language model chooses actions and writes the report. It never produces a number that enters the decision.
+![HEASTIA clinical workflow and Agentic Reverse Probe](figures/overview.png)
+
+*HEASTIA connects foundation-model predictions to patient-specific evidence investigation. Reports bring together conclusions, quantitative measurements, supporting and opposing evidence, consultation history and remaining questions for physician review.*
+
+## Agentic Reverse Probe
+
+**Predictions guide investigation; evidence challenges and refines predictions.** HEASTIA-FM proposes the initial disease hypotheses. A language-model **Host** tracks unresolved questions and directs specialized **Consultants** to examine the phenotypes relevant to each hypothesis. The investigation adapts as observations accumulate, rather than following a fixed sequence of consultation rounds.
+
+| Consultant domain | Evidence examined |
+| --- | --- |
+| Myocardial | Myocardial morphology, mass, attenuation and wall thickness |
+| Chamber | Chamber volumes, shape and anatomical relationships |
+| Pericardial | Effusion burden, coverage and surrounding tissue context |
+| Vascular | Coronary calcium burden and vascular geometry |
+| Thoracic | Pulmonary attenuation, pleural effusion and thoracic context |
+
+When evidence is incomplete or conflicting, the Host selects a targeted probe, such as checking a measurement, auditing its stability, recovering a missing input or comparing a related diagnosis. Consultants execute the probes, and each result updates the shared evidence state and informs the next question. Observations retain their source, quality and investigation scope so that conclusions can be traced to the evidence behind them.
+
+The final report presents **evidence-graded assessments** with supporting and opposing findings, measurement limitations and unresolved questions. High, Moderate and Low evidence-strength tiers describe the strength and consistency of the available evidence and help prioritize clinical review. The study used an investigation budget of 10 probes; unresolved questions at termination remain documented for further review.
 
 ## Results
 
@@ -83,50 +98,19 @@ The figure labels describe the study endpoints; the identifiers are retained for
 
 This repository includes self-supervised volumetric pretraining, frozen-encoder disease-head training, consultation, measurement, and reference-building code. Supply the training volumes, heart-model weights, trained checkpoints, and reference data separately. See the [pretraining guide](pretrain/README.md) for the complete training workflow.
 
-## Layout
+## Repository structure
 
-```
-heastia/                      library
-  config.py                   labels, organ features, readout definitions, frozen rule constants
-  io.py                       volume and table I/O
-  fm.py                       encoder + fold heads with attention, healthy-reference status, risk tiers
-  qc.py                       QC gate before Round 0
-  image_quality.py            slice thickness, kernel, noise, extreme values
-  segqc.py                    segmentation quality and dependent-feature propagation
-  attention.py                attention occupancy on organ masks, attention conflicts
-  organs.py                   Round-1 organ agents
-  readouts.py                 composite and gradient-boosted readouts, AI-CAC readout, evidence conflicts
-  conflicts.py                conflict audit
-  slices.py                   readout margin split into Consultant slices
-  remeasure.py                Consultant probes: strict re-measurement, pair discrimination, per-vessel calcium
-  host.py                     Round-2 Host loop
-  fusion.py                   Round-3 fusion, evidence tiers, triage, fragility
-  llm.py                      OpenAI-compatible client
-  narrator.py                 per-round narrative with fact-check, retry and template fallback
-  ledger.py                   evidence ledger per hypothesis
-  report.py                   HTML report
-  names.py                    display names
-  features.py                 measurement layer on the segmentation
-  calcium.py                  AI-CAC slice segmentation and Agatston scoring
-  coronary.py                 coronary landmarks and per-vessel assignment
-measure/
-  extract_features.py         feature table from volume + segmentation
-  score_calcium.py            scan-level Agatston table
-  per_vessel_calcium.py       per-vessel calcium table (thin slices)
-reference/
-  build_reference.py          composite readouts, healthy feature reference, AI-CAC reference
-  build_readouts.py           gradient-boosted readouts and their negative-score distribution
-  build_fm_reference.py       foundation-model probabilities on healthy cases
-  build_tolerance.py          reproducibility tolerance of the strict re-measurements
-  build_risk_tiers.py         foundation-model risk tiers from out-of-fold predictions
-configs/
-  agent.yaml                  checkpoints, reference directory, language-model endpoint
-pretrain/                     pretraining, preprocessing, downstream heads, and training configs
-heastia/pretraining/          shared encoder, JEPA, data, masking, and head library
-consult.py                    consultation entry point
-```
+| Location | Purpose |
+| --- | --- |
+| `heastia/` | Hypothesis assessment, specialist measurements, Host-led consultation, evidence tracking and reports |
+| `heastia/pretraining/` | Shared volumetric encoder, JEPA pretraining components and disease heads |
+| `pretrain/` | Data preparation, pretraining, frozen-feature extraction and head-training entry points |
+| `measure/` | Quantitative phenotype and coronary calcium extraction |
+| `reference/` | Reference distributions, measurement readouts and reproducibility tolerances |
+| `configs/agent.yaml` | Checkpoints, reference files and language-model settings |
+| `consult.py` | Consultation entry point |
 
-Run every command from the repository root.
+Run the commands below from the repository root. The scientific overview follows the manuscript and Supplementary Note 2; the commands describe the interfaces included in this code release.
 
 ## Requirements
 
@@ -206,7 +190,7 @@ torchrun --nproc_per_node=2 -m pretrain.train --config pretrain/configs/pretrain
 
 Use `runs/pretrain/ckpt_final.pt` and `runs/head/fold*_best.pt` in the consultation configuration after completing both training stages.
 
-## 1. Measurements
+## Prepare quantitative measurements
 
 ```
 python -m measure.extract_features --worklist worklist.csv --out features.parquet
@@ -217,7 +201,7 @@ python -m measure.per_vessel_calcium --worklist worklist.csv --model path/to/aic
 - `score_calcium` decimates each volume along z by an integer stride. This brings the effective slice thickness into the 2.5-5 mm range the model was trained on.
 - `per_vessel_calcium` scores only cases at or below `--max-thickness`.
 
-## 2. Reference
+## Build reference resources
 
 Every frozen quantity is fitted once on a labelled reference cohort and written to `reference_dir`.
 
@@ -244,12 +228,12 @@ python -m reference.build_risk_tiers --predictions oof_predictions.csv --labels 
   - Builds the Agatston distribution of the healthy cases.
 - **`build_readouts`** trains one gradient-boosted readout per label on all labelled cases. The boundary for each readout is the 90th percentile of its out-of-fold scores on negatives. Folds are grouped by patient.
 - **`build_fm_reference`** takes one healthy case per patient and records the foundation-model probabilities on that sample. Its label table also needs a `volume` column.
-- **`build_tolerance`** sets robust 95% limits on the difference between the strict re-measurement and the Round-1 measurement.
-- **`build_risk_tiers`** requires out-of-fold predictions assembled from `pretrain.downstream.train_head`'s `fold*_test_preds.npz` files. The ensemble predictor does not produce out-of-fold estimates; see the [pretraining guide](pretrain/README.md#4-transfer-to-consultation).
+- **`build_tolerance`** sets robust 95% limits on the difference between the strict re-measurement and the baseline measurement.
+- **`build_risk_tiers`** requires out-of-fold predictions assembled from `pretrain.downstream.train_head`'s `fold*_test_preds.npz` files. The ensemble predictor does not produce out-of-fold estimates; see the [pretraining guide](pretrain/README.md#transfer-to-consultation).
   - Low: below the sensitivity-95% cut.
   - High: above the specificity-95% cut for healthy, cardiomegaly, pericardial effusion and CAD, and above the specificity-97.5% cut for the other labels.
 
-## 3. Consultation
+## Run a consultation
 
 After preparing checkpoints, features and references, run one case without a language-model server:
 
@@ -261,16 +245,16 @@ For the language-model Host with coronary calcium evidence:
 
 ```
 python consult.py --worklist worklist.csv --features features.parquet --calcium calcium.csv \
-    --per-vessel per_vessel.csv --out runs/consult --report
+    --per-vessel per_vessel.csv --out runs/consult --budget 10 --report
 ```
 
 | Option | Effect |
 | --- | --- |
-| `--host llm` (default) | The language model chooses each Round-2 action from the legal set. A stop is accepted only when no decision-relevant action is left. |
+| `--host llm` (default) | Enables the language-model Host to select eligible investigative probes. |
 | `--host rules` | Uses the deterministic ranking, with no language model. |
 | `--regime differential` (default) | Always keeps the two most probable diseases as hypotheses. |
 | `--regime screening` | Keeps only the hypotheses that pass the healthy-reference threshold. |
-| `--budget` | The maximum number of Round-2 actions. Default 5. |
+| `--budget` | Sets the investigation budget. Use `--budget 10` for the probe budget reported in the study. |
 | `--oof` | Uses only the head of the case's `fold`, for out-of-fold evaluation on the training cohort. |
 | `--report` | Writes an HTML report and its narrative for each case. |
 | `--narrator template` | Builds the report text from the record, without a language model. |
@@ -280,21 +264,6 @@ The run writes:
 - `records/<case_id>.json`: the full consultation record.
 - `summary.csv`: one row per case.
 - `reports/<case_id>.html`: the report, with `--report`.
-
-## Decision rule
-
-For each hypothesis the posterior is:
-
-```
-posterior = sigmoid( logit(p_FM)
-                     + [logit(readout) - logit(readout boundary)]
-                     + max(0, ln(1 + Agatston) - ln(11))          (CAD only)
-                     - 0.5 * [hypothesis disfavoured by a resolved pair] )
-```
-
-- **When the readout counts.** It enters only when fewer than half of its inputs were imputed.
-- **Tier from |z|** (the absolute fused log-odds): High at ≥ 3, Moderate at 1–3, Low below 1.
-- **Downgrade.** High drops to Moderate when the foundation model and the readout disagree, when the call rests on a single evidence term, or when a readout input is not reproducible on re-measurement.
 
 ## Reproducibility
 
