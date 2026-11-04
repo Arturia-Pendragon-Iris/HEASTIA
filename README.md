@@ -173,13 +173,6 @@ Every volume is a blosc-compressed `.npz` in the heastia format, with a JSON met
 - `effusion`: the effusion segmentation on the same grid. It has 2 channels, pleural then pericardial.
 - `original`: the CT at native spacing, 512 × 512 in-plane. It is needed for calcium scoring only.
 
-### Worklist
-
-The worklist (csv, xlsx or parquet) has these columns:
-
-- **Required:** `case_id`, `volume`, `cardiac`, `effusion`.
-- **Optional:** `patient_id`, `sex` (`M`/`F`), `age_years`, `series`, `slice_thickness_mm`, `body_part`, `fov_extended`, `fold`, `original`.
-
 ## Training the foundation model
 
 The [pretraining README](pretrain/README.md) covers manifest construction, heart-prior caching, self-supervised training and resume, feature caching, five-fold head training, and prediction. After configuring data and model paths, launch from this repository root:
@@ -264,13 +257,3 @@ The run writes:
 - `records/<case_id>.json`: the full consultation record.
 - `summary.csv`: one row per case.
 - `reports/<case_id>.html`: the report, with `--report`.
-
-## Reproducibility
-
-Preserve the configuration, checkpoint versions, input worklist, and frozen reference files with each run. Fit references on the designated reference/training cohort, separately from evaluation cases. `--cases CASE_ID ...` selects cases; `--resume` skips cases with existing records.
-
-Multiline examples above use Bash syntax. In PowerShell, put each command on one line.
-
-## Related project
-
-[HorusEye](https://github.com/Arturia-Pendragon-Iris/HorusEye_XRT_Restoration) is our related CT-restoration project. Its checkpoints are not substitutes for the heastia checkpoints required here.
