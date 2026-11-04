@@ -1,7 +1,5 @@
 # HEASTIA: Agentic Cardiac Assessment from Non-contrast Chest CT
 
-**Frozen foundation-model predictions, quantitative anatomical evidence, and traceable consultation.**
-
 [Results](#results) · [Pretraining guide](pretrain/README.md) · [Configuration](configs/agent.yaml) · [Dependencies](requirements.txt)
 
 ![HEASTIA study workflow and agentic reverse probing](figures/overview.png)
