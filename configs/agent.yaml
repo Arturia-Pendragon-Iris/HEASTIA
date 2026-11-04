@@ -1,6 +1,6 @@
-encoder_ckpt: path/to/ckpt_final.pt
+encoder_ckpt: runs/pretrain/ckpt_final.pt
 heads:
-  - path/to/head/fold*_best.pt
+  - runs/head/fold*_best.pt
 heart_bias: []
 pool: 2
 reference_dir: refs
@@ -8,3 +8,4 @@ llm:
   base_url: http://127.0.0.1:8000/v1
   model: qwen3.5-9b
   temperature: 0.0
+

@@ -1,6 +1,16 @@
-# HEASTIA
+# HEASTIA: Agentic Cardiac Assessment from Non-contrast Chest CT
 
-HEASTIA is an agentic cardiac consultation on non-contrast chest CT. It is built on the frozen CARDIA encoder and disease heads.
+**Frozen foundation-model predictions, quantitative anatomical evidence, and traceable consultation.**
+
+[Results](#results) · [Pretraining guide](pretrain/README.md) · [Configuration](configs/agent.yaml) · [Dependencies](requirements.txt)
+
+![HEASTIA study workflow and agentic reverse probing](figures/overview.png)
+
+*Study overview. The executable inputs and outputs of this release are described below.*
+
+## Overview
+
+HEASTIA is an agentic cardiac consultation on non-contrast chest CT. It is built on the frozen heastia encoder and disease heads.
 
 Each case goes through four rounds:
 
@@ -10,6 +20,70 @@ Each case goes through four rounds:
 4. **Round 3.** A frozen fusion rule gives a posterior and an evidence-strength tier for each hypothesis, followed by triage.
 
 The language model chooses actions and writes the report. It never produces a number that enters the decision.
+
+## Results
+
+The study pretrained HEASTIA-FM on **234,786 CT examinations** and developed and internally evaluated HEASTIA using **46,194 examinations from four centers**, with further testing at three external centers. The results below summarize the study experiments, rather than a benchmark rerun of this repository.
+
+### Multicenter performance and evidence strength
+
+The full HEASTIA system achieved internal AUROCs of **0.900–0.979** across nine endpoints. Adding quantitative phenotype evidence improved discrimination over HEASTIA-FM alone: AUROC increased from **0.813 to 0.900** for coronary artery calcification and from **0.825 to 0.901** for hypertrophic cardiomyopathy.
+
+| Evaluation cohort | AUROC range across nine endpoints |
+| --- | --- |
+| Internal, pooled held-out predictions | 0.900–0.979 |
+| External center ED1 | 0.750–0.975 |
+| External center ED2 | 0.832–0.978 |
+| External center ED3 | 0.817–0.966 |
+
+![HEASTIA internal and external ROC curves, comparison with the foundation model, runtime and evidence-strength stratification](figures/system_results.png)
+
+*Study Figure 3. (a) Internal and external ROC curves with 95% confidence intervals. (b) Foundation-model versus full-system performance. (c) Workflow runtime. (d) Assessment proportions and AUROC by evidence-strength tier.*
+
+High-strength assessments accounted for **62.2–85.7%** of assessments across endpoints, with AUROCs of **0.854–0.988**. Discrimination declined from High to Moderate to Low for every endpoint, making evidence strength useful for prioritizing review. In the study's image-only timing experiment on 1,000 examinations, the complete workflow averaged **43.6 seconds per examination**; this is a study measurement, not a hardware-independent runtime guarantee.
+
+### Clinician reader study
+
+Fourteen clinicians completed **430 paired reader–case assessments**, progressing from unaided review to predictions alone and then to the detailed HEASTIA report. Detailed-report assistance increased mean reader macro-sensitivity from **42.4% to 55.0%** and macro-balanced accuracy from **64.2% to 71.1%**, while macro-specificity was **86.0% and 87.1%**, respectively.
+
+![Sequential clinician reader study, diagnostic revisions, reader operating points and endpoint-level changes](figures/reader_results.png)
+
+*Study Figure 4. Reader-study design, diagnostic revisions, questionnaire responses, and changes in sensitivity, specificity and balanced accuracy. Changes in panel (f) are percentage-point differences.*
+
+Of the 430 assessments, **111 (25.8%)** showed beneficial diagnostic revisions, **16 (3.7%)** balanced changes, **11 (2.6%)** net decline, and **292 (67.9%)** no change. These results describe the sequential paired study; the detailed report was always reviewed after the earlier phases.
+
+### Real-world evaluation
+
+Silent deployment covered **72,871 examinations** from Harbin and Shanghai, of which **72,492** had the quantitative features required for analysis. For coronary artery calcification, sensitivity relative to findings documented in routine reports reached **92.5% in RW1** and **93.2% in RW2**. Findings flagged without a report mention were treated as additional candidates, rather than automatically counted as confirmed diagnoses.
+
+![HEASTIA real-world cohorts, report comparisons, clinical validation and an illustrative confirmed case](figures/realworld_results.png)
+
+*Study Figure 5. Cohort coverage, comparison with routine reports, positivity rates, validation against clinical diagnoses, a retrospective resource-use scenario, and an illustrative case with subsequent CMR confirmation.*
+
+Clinical-diagnosis validation included **574 symptomatic RW2 patients** who underwent further investigation. The resource-use reductions shown in panel (f) are estimates from a retrospective scenario, not observed reductions in care. The silent-deployment outputs did not influence patient management. Separately, outside that deployment, four patients underwent further imaging following HEASTIA recommendations and received revised diagnoses consistent with its assessments.
+
+<details>
+<summary>Endpoint abbreviations and code identifiers</summary>
+
+| Figure label | Study endpoint | Code identifier |
+| --- | --- | --- |
+| NKCD | No known cardiac disease | `healthy` |
+| CMG | Cardiomegaly | `cardiomegaly` |
+| PEff | Pericardial effusion | `pericardial_effusion` |
+| CAC | Coronary artery calcification | `cad` |
+| HCR | Hypertensive cardiac remodelling | `hypertension` |
+| HCM | Hypertrophic cardiomyopathy | `hcm` |
+| DCM | Dilated cardiomyopathy | `dcm` |
+| MYO | Myocarditis | `myocarditis` |
+| PERI | Pericarditis | `pericarditis` |
+
+The figure labels describe the study endpoints; the identifiers are retained for compatibility with tables and checkpoints.
+
+</details>
+
+## Release scope
+
+This repository includes self-supervised volumetric pretraining, frozen-encoder disease-head training, consultation, measurement, and reference-building code. Supply the training volumes, heart-model weights, trained checkpoints, and reference data separately. See the [pretraining guide](pretrain/README.md) for the complete training workflow.
 
 ## Layout
 
@@ -49,6 +123,8 @@ reference/
   build_risk_tiers.py         foundation-model risk tiers from out-of-fold predictions
 configs/
   agent.yaml                  checkpoints, reference directory, language-model endpoint
+pretrain/                     pretraining, preprocessing, downstream heads, and training configs
+heastia/pretraining/          shared encoder, JEPA, data, masking, and head library
 consult.py                    consultation entry point
 ```
 
@@ -58,10 +134,36 @@ Run every command from the repository root.
 
 ```
 pip install -r requirements.txt
-export PYTHONPATH=path/to/cardia:$PYTHONPATH
 ```
 
-`path/to/cardia` is the root of the CARDIA pretraining repository. HEASTIA imports `cardia.models`, `cardia.heads` and `cardia.data` from it.
+The shared model code is included under `heastia/pretraining/`; no external encoder repository or `PYTHONPATH` change is required when running from this repository root.
+
+The implementation uses CUDA and bfloat16 autocasting. Distributed pretraining uses NCCL on Linux. The dependency list is not a fully pinned, tested environment.
+
+Check the shared interfaces:
+
+```bash
+python -c "from heastia.pretraining.models import load_encoder; from heastia.pretraining.heads import CrossAttnHead; from heastia.pretraining.data import to_three_windows"
+```
+
+### Configuration
+
+Edit `configs/agent.yaml` before running model reference construction or consultation:
+
+```yaml
+encoder_ckpt: runs/pretrain/ckpt_final.pt
+heads:
+  - runs/head/fold*_best.pt
+heart_bias: []
+pool: 2
+reference_dir: refs
+llm:
+  base_url: http://127.0.0.1:8000/v1
+  model: qwen3.5-9b
+  temperature: 0.0
+```
+
+For out-of-fold evaluation, `fold` indexes the sorted head checkpoint list. Verify that the checkpoint order matches the training folds. Heads trained with heart bias need the corresponding files configured in `heart_bias`.
 
 ### Language-model server
 
@@ -82,7 +184,7 @@ Then set `llm` in `configs/agent.yaml` to match the server.
 
 ### Volumes
 
-Every volume is a blosc-compressed `.npz` in the CARDIA format, with a JSON metadata block.
+Every volume is a blosc-compressed `.npz` in the heastia format, with a JSON metadata block.
 
 - `volume`: the CT resampled to `224 x 320 x 224` at 1.0 / 1.0 / 1.5 mm, in raw HU.
 - `cardiac`: the segmentation on the same grid. It has 13 channels with probability × 255, in this order: myocardium, LA, LV, RA, RV, pulmonary artery, aorta, IVC, then the five lung lobes.
@@ -95,6 +197,16 @@ The worklist (csv, xlsx or parquet) has these columns:
 
 - **Required:** `case_id`, `volume`, `cardiac`, `effusion`.
 - **Optional:** `patient_id`, `sex` (`M`/`F`), `age_years`, `series`, `slice_thickness_mm`, `body_part`, `fov_extended`, `fold`, `original`.
+
+## Training the foundation model
+
+The [pretraining README](pretrain/README.md) covers manifest construction, heart-prior caching, self-supervised training and resume, feature caching, five-fold head training, and prediction. After configuring data and model paths, launch from this repository root:
+
+```bash
+torchrun --nproc_per_node=2 -m pretrain.train --config pretrain/configs/pretrain.yaml
+```
+
+Use `runs/pretrain/ckpt_final.pt` and `runs/head/fold*_best.pt` in the consultation configuration after completing both training stages.
 
 ## 1. Measurements
 
@@ -135,11 +247,19 @@ python -m reference.build_risk_tiers --predictions oof_predictions.csv --labels 
 - **`build_readouts`** trains one gradient-boosted readout per label on all labelled cases. The boundary for each readout is the 90th percentile of its out-of-fold scores on negatives. Folds are grouped by patient.
 - **`build_fm_reference`** takes one healthy case per patient and records the foundation-model probabilities on that sample. Its label table also needs a `volume` column.
 - **`build_tolerance`** sets robust 95% limits on the difference between the strict re-measurement and the Round-1 measurement.
-- **`build_risk_tiers`** uses the out-of-fold predictions written by `cardia`'s `downstream.predict`.
+- **`build_risk_tiers`** requires out-of-fold predictions assembled from `pretrain.downstream.train_head`'s `fold*_test_preds.npz` files. The ensemble predictor does not produce out-of-fold estimates; see the [pretraining guide](pretrain/README.md#4-transfer-to-consultation).
   - Low: below the sensitivity-95% cut.
   - High: above the specificity-95% cut for healthy, cardiomegaly, pericardial effusion and CAD, and above the specificity-97.5% cut for the other labels.
 
 ## 3. Consultation
+
+After preparing checkpoints, features and references, run one case without a language-model server:
+
+```bash
+python consult.py --worklist worklist.csv --features features.parquet --out runs/check --host rules --narrator template --report --limit 1
+```
+
+For the language-model Host with coronary calcium evidence:
 
 ```
 python consult.py --worklist worklist.csv --features features.parquet --calcium calcium.csv \
@@ -177,3 +297,13 @@ posterior = sigmoid( logit(p_FM)
 - **When the readout counts.** It enters only when fewer than half of its inputs were imputed.
 - **Tier from |z|** (the absolute fused log-odds): High at ≥ 3, Moderate at 1–3, Low below 1.
 - **Downgrade.** High drops to Moderate when the foundation model and the readout disagree, when the call rests on a single evidence term, or when a readout input is not reproducible on re-measurement.
+
+## Reproducibility
+
+Preserve the configuration, checkpoint versions, input worklist, and frozen reference files with each run. Fit references on the designated reference/training cohort, separately from evaluation cases. `--cases CASE_ID ...` selects cases; `--resume` skips cases with existing records.
+
+Multiline examples above use Bash syntax. In PowerShell, put each command on one line.
+
+## Related project
+
+[HorusEye](https://github.com/Arturia-Pendragon-Iris/HorusEye_XRT_Restoration) is our related CT-restoration project. Its checkpoints are not substitutes for the heastia checkpoints required here.

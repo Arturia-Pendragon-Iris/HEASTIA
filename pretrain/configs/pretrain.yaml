@@ -1,0 +1,70 @@
+experiment:
+  name: vjepa_pretrain
+  seed: 0
+  out_dir: runs/pretrain
+
+resume: null
+
+data:
+  manifest: path/to/ssl_manifest.parquet
+  target_shape: [224, 320, 224]
+  num_workers: 6
+  prefetch_factor: 4
+
+heart_roi:
+  model_path: path/to/heart.pt
+  cache_root: path/to/heart_roi_cache
+  cache: true
+
+model:
+  in_chans: 3
+  embed_dim: 768
+  depth: 12
+  heads: 12
+  mlp_ratio: 4.0
+  patch_size: [16, 16, 8]
+  predictor_dim: 384
+  predictor_depth: 4
+  predictor_heads: 6
+  qk_norm: true
+
+augment:
+  enabled: true
+  flip_si_p: 0.3
+  scale_p: 0.4
+  scale_range: [0.90, 1.25]
+  shift_p: 0.8
+  shift_max_vox: 32
+  noise_p: 0.15
+  noise_sigma_hu: [5.0, 10.0]
+  window_jitter: 0.10
+
+masking:
+  context_ratio: 0.20
+  target_ratio: 0.50
+  patch_drop: 0.20
+  npred_blocks: 4
+  block_scale: [0.15, 0.40]
+  heart_frac: 1.0
+  n_heart_blocks: 1
+  ctx_avoid_tries: 12
+  heart_weight_alpha: 8.0
+  n_masks: 2
+
+optim:
+  lr: 1.5e-4
+  weight_decay: 0.05
+  betas: [0.9, 0.95]
+  warmup_fraction: 0.05
+  grad_clip: 1.0
+  batch_size: 8
+  max_steps: 150000
+  precision: bf16
+
+ema:
+  start: 0.996
+  end: 1.0
+
+logging:
+  log_every: 20
+  ckpt_every: 5000

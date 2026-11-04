@@ -211,7 +211,7 @@ def main():
     fm = FMEngine(cfg["encoder_ckpt"], cfg["heads"], pool=cfg.get("pool", 2))
     bias = {}
     if cfg.get("heart_bias"):
-        from cardia.features import load_bias
+        from heastia.pretraining.features import load_bias
         ids = wl.case_id.astype(str).tolist()
         b, _ = load_bias(cfg["heart_bias"], ids, fm.ntok)
         bias = {c: b[i] for i, c in enumerate(ids) if np.any(b[i])}

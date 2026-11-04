@@ -3,9 +3,9 @@ import glob
 import numpy as np
 import torch
 import torch.nn.functional as F
-from cardia.data import to_three_windows
-from cardia.heads import CrossAttnHead
-from cardia.models import load_encoder
+from heastia.pretraining.data import to_three_windows
+from heastia.pretraining.heads import CrossAttnHead
+from heastia.pretraining.models import load_encoder
 
 from .config import HEALTHY_CUT, P_FLOOR
 

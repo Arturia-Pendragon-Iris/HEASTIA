@@ -1,0 +1,22 @@
+labels:
+  - path/to/labels.parquet
+exclude_sets: []
+feature_caches:
+  - path/to/feature_cache
+heart_bias:
+  - path/to/heart_bias.npz
+out_dir: runs/head
+
+n_folds: 5
+epochs: 60
+batch_size: 64
+lr: 3.0e-4
+weight_decay: 0.05
+dropout: 0.1
+seed: 0
+workers: 4
+
+use_heart_bias: true
+use_cohort_downweight: false
+downweight_factor: 0.15
+deterministic_cohorts: {}

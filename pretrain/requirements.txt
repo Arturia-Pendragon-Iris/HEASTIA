@@ -1,0 +1,8 @@
+torch>=2.1
+numpy
+pandas
+pyarrow
+pyyaml
+blosc
+scikit-learn
+openpyxl
